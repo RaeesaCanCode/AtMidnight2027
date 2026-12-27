@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AtMidnight — 2027 New Year's Wishes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" />
+  <style>
+    body[data-theme="midnight"] { --sky-top: #050814; --sky-mid: #080d20; --sky-bot: #0c132c; }
+    body[data-theme="evening"]  { --sky-top: #0d1638; --sky-mid: #152149; --sky-bot: #1e2b58; }
+    body[data-theme="dusk"]     { --sky-top: #1a1438; --sky-mid: #4a2545; --sky-bot: #8c4351; }
+    body[data-theme="dawn"]     { --sky-top: #141e30; --sky-mid: #3a4b6b; --sky-bot: #9e7b86; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; min-height: 100dvh; overflow: hidden;
+      background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 55%, var(--sky-bot) 100%);
+      color: #f4f3ef; font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background 0.6s ease;
+    }
+    .font-serif-editorial { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif; }
+    .grain-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0.04;
+      background-image: radial-gradient(rgba(255,255,255,0.6) 0.6px, transparent 0.6px);
+      background-size: 24px 24px;
+    }
+
+    @keyframes gentleFloat { 0%, 100% { transform: translateY(0) rotate(-0.4deg); } 50% { transform: translateY(-7px) rotate(0.4deg); } }
+    .float-2027 { animation: gentleFloat 6s ease-in-out infinite; }
+
+    @keyframes bannerRipple {
+      0%, 100% { transform: perspective(400px) rotateY(-4deg) skewY(0deg); }
+      25%      { transform: perspective(400px) rotateY(3deg) skewY(-1.2deg); }
+      50%      { transform: perspective(400px) rotateY(-2deg) skewY(1.1deg); }
+      75%      { transform: perspective(400px) rotateY(4deg) skewY(-0.8deg); }
+    }
+    .wavy-cloth { transform-origin: left center; animation: bannerRipple 2.2s ease-in-out infinite; }
+
+    @keyframes propSpin { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.15); } }
+    .prop-spin { transform-origin: center; animation: propSpin 0.14s linear infinite; }
+
+    @keyframes riseToCenter {
+      0%   { transform: translate(-50%, 55dvh) scale(0.85); opacity: 0; }
+      12%  { opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1.18); opacity: 1; }
+    }
+    .animate-rise-center { position: fixed; left: 50%; top: 50%; z-index: 45; animation: riseToCenter 3.8s cubic-bezier(0.22,0.9,0.32,1) forwards; }
+
+    @keyframes flyAcrossSky {
+      0%   { transform: translateX(calc(100vw + 140px)) translateY(0); }
+      25%  { transform: translateX(70vw) translateY(-10px); }
+      50%  { transform: translateX(35vw) translateY(6px); }
+      75%  { transform: translateX(-5vw) translateY(-8px); }
+      100% { transform: translateX(-640px) translateY(0); }
+    }
+    .animate-fly-across { position: fixed; left: 0; top: 40dvh; z-index: 46; animation: flyAcrossSky 7.2s linear forwards; }
+
+    @keyframes ambientDrift { 0%, 100% { transform: translate(0, 0) rotate(-1.5deg); } 50% { transform: translate(8px, -14px) rotate(1.5deg); } }
+    .ambient-item { animation: ambientDrift var(--dur, 7s) ease-in-out infinite; animation-delay: var(--delay, 0s); }
+
+    @keyframes flameFlicker { 0%, 100% { opacity: 0.9; transform: scale(1); } 50% { opacity: 1; transform: scale(1.12); } }
+    .flame-glow { transform-origin: center bottom; animation: flameFlicker 1.2s ease-in-out infinite; }
+
+    .basket-scroll::-webkit-scrollbar { height: 5px; }
+    .basket-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 999px; }
+    .basket-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 999px; }
+
+    input[type="color"].swatch-picker { -webkit-appearance: none; border: 1px solid rgba(255,255,255,0.28); padding: 0; background: none; cursor: pointer; }
+    input[type="color"].swatch-picker::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"].swatch-picker::-webkit-color-swatch { border: none; border-radius: 6px; }
+
+    @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    .toast-enter { animation: toastIn 0.25s ease-out forwards; }
+  </style>
+</head>
+<body data-theme="midnight" class="relative select-none">
+
+  <canvas id="starCanvas" class="fixed inset-0 w-full h-full z-0 pointer-events-none"></canvas>
+  <canvas id="fxCanvas" class="fixed inset-0 w-full h-full z-40 pointer-events-none"></canvas>
+  <div class="grain-overlay"></div>
+  <div id="skyAmbientLayer" class="fixed inset-0 z-10 pointer-events-none overflow-hidden"></div>
+  <div id="animationStage" class="fixed inset-0 z-45 pointer-events-none overflow-hidden"></div>
+
+  <div class="relative z-20 flex flex-col justify-between w-full h-[100dvh] px-3 sm:px-6 pt-3 sm:pt-5 pb-3">
+    <header class="w-full max-w-6xl mx-auto flex items-start justify-between gap-2">
+      <div class="flex flex-col gap-0.5 min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="font-serif-editorial text-xl sm:text-2xl tracking-tight text-[#f4f3ef]">AtMidnight</span>
+          <span id="roleBadge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider border border-white/20 bg-white/5 text-white/75">Sky Owner</span>
+          <span id="nyHeaderBadge" class="hidden items-center px-2.5 py-0.5 rounded-full text-[10px] uppercase tracking-[0.18em] border border-amber-200/40 bg-amber-200/10 text-amber-100">HAPPY NEW YEAR 2027</span>
+        </div>
+        <p id="skyOwnerSubtitle" class="text-xs sm:text-sm text-white/65 truncate">Waiting for your midnight sky...</p>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+        <div id="unlockedCornerActions" class="hidden items-center gap-1.5"></div>
+        <div class="hidden sm:flex items-center gap-1 px-1.5 py-1 rounded-full border border-white/20 bg-white/5 text-[11px]" role="group" aria-label="Sky theme">
+          <button type="button" data-sky-theme="midnight" class="sky-theme-btn px-2 py-0.5 rounded-full transition cursor-pointer bg-white/20 text-white">Midnight</button>
+          <button type="button" data-sky-theme="evening" class="sky-theme-btn px-2 py-0.5 rounded-full transition cursor-pointer text-white/65 hover:text-white">Evening</button>
+          <button type="button" data-sky-theme="dusk" class="sky-theme-btn px-2 py-0.5 rounded-full transition cursor-pointer text-white/65 hover:text-white">Dusk</button>
+          <button type="button" data-sky-theme="dawn" class="sky-theme-btn px-2 py-0.5 rounded-full transition cursor-pointer text-white/65 hover:text-white">Dawn</button>
+        </div>
+
+        <button id="soundToggleBtn" type="button" title="Toggle Sound Effects" class="p-2 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 text-white/85 transition cursor-pointer">
+          <svg id="soundOnIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="soundOffIcon" class="w-4 h-4 hidden text-white/45" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="centerStage" class="w-full max-w-2xl mx-auto flex flex-col items-center text-center my-auto px-2 gap-3 sm:gap-4 transition-opacity duration-500">
+      <div class="float-2027 w-44 sm:w-56 md:w-64 select-none pointer-events-none" aria-hidden="true">
+        <svg viewBox="0 0 360 110" class="w-full h-auto drop-shadow-[0_12px_28px_rgba(212,175,55,0.22)]">
+          <defs>
+            <linearGradient id="foilGold2027" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fff4c4" /><stop offset="18%" stop-color="#e5be4d" />
+              <stop offset="38%" stop-color="#b88918" /><stop offset="56%" stop-color="#f7de84" />
+              <stop offset="76%" stop-color="#c99a24" /><stop offset="100%" stop-color="#fff0b8" />
+            </linearGradient>
+            <linearGradient id="foilRim" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#fff9db" stop-opacity="0.95" /><stop offset="100%" stop-color="#876007" stop-opacity="0.9" />
+            </linearGradient>
+          </defs>
+          <text x="50%" y="80" text-anchor="middle" font-family="'Playfair Display', Georgia, serif" font-weight="600" font-size="88" letter-spacing="8" fill="url(#foilGold2027)" stroke="url(#foilRim)" stroke-width="1.8">2027</text>
+          <path d="M58 26 L60 32 L66 34 L60 36 L58 42 L56 36 L50 34 L56 32 Z" fill="#fff9db" opacity="0.9"/>
+          <path d="M298 18 L299.5 23 L304.5 24.5 L299.5 26 L298 31 L296.5 26 L291.5 24.5 L296.5 23 Z" fill="#fff9db" opacity="0.85"/>
+        </svg>
+      </div>
+
+      <div class="flex flex-col items-center gap-1.5">
+        <div id="countdownLabel" class="text-[11px] uppercase tracking-[0.22em] text-amber-200/80">Wishes unlock at midnight</div>
+        <div id="countdownDisplay" class="flex items-center gap-2 sm:gap-3 font-serif-editorial text-2xl sm:text-4xl text-[#f4f3ef]">
+          <div class="flex flex-col items-center min-w-[48px] sm:min-w-[60px]"><span id="cdDays">00</span><span class="text-[9px] sm:text-[10px] font-sans uppercase tracking-widest text-white/45 mt-0.5">Days</span></div>
+          <span class="text-white/30 -mt-3">:</span>
+          <div class="flex flex-col items-center min-w-[48px] sm:min-w-[60px]"><span id="cdHours">00</span><span class="text-[9px] sm:text-[10px] font-sans uppercase tracking-widest text-white/45 mt-0.5">Hrs</span></div>
+          <span class="text-white/30 -mt-3">:</span>
+          <div class="flex flex-col items-center min-w-[48px] sm:min-w-[60px]"><span id="cdMins">00</span><span class="text-[9px] sm:text-[10px] font-sans uppercase tracking-widest text-white/45 mt-0.5">Min</span></div>
+          <span class="text-white/30 -mt-3">:</span>
+          <div class="flex flex-col items-center min-w-[48px] sm:min-w-[60px]"><span id="cdSecs">00</span><span class="text-[9px] sm:text-[10px] font-sans uppercase tracking-widest text-white/45 mt-0.5">Sec</span></div>
+        </div>
+        <div id="timezoneLabel" class="text-[11px] text-white/45">Detecting local timezone...</div>
+        <div class="flex items-center gap-1.5 mt-1">
+          <label for="timezoneSelect" class="text-[10px] uppercase tracking-wider text-white/50">Time zone:</label>
+          <select id="timezoneSelect" class="px-2.5 py-1 rounded-full border border-white/20 bg-[#091026]/85 text-[11px] text-[#f4f3ef] focus:outline-none focus:border-amber-200/60 cursor-pointer">
+            <option value="local">Auto (Local)</option>
+            <option value="Asia/Karachi">Pakistan (PKT — Karachi / Islamabad)</option>
+            <option value="Asia/Dubai">UAE (GST — Dubai)</option>
+            <option value="Asia/Riyadh">Saudi Arabia (AST — Riyadh)</option>
+            <option value="Asia/Kolkata">India (IST — Mumbai / Delhi)</option>
+            <option value="Asia/Singapore">Singapore (SGT)</option>
+            <option value="Asia/Tokyo">Japan (JST — Tokyo)</option>
+            <option value="Europe/London">UK (GMT/BST — London)</option>
+            <option value="Europe/Paris">Central Europe (CET — Paris / Berlin)</option>
+            <option value="America/New_York">US East (EST — New York)</option>
+            <option value="America/Chicago">US Central (CST — Chicago)</option>
+            <option value="America/Denver">US Mountain (MST — Denver)</option>
+            <option value="America/Los_Angeles">US West (PST — Los Angeles)</option>
+            <option value="Pacific/Auckland">New Zealand (NZDT — Auckland)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="actionButtonsRow" class="flex flex-wrap items-center justify-center gap-2.5 mt-1"></div>
+    </main>
+
+    <footer class="w-full max-w-5xl mx-auto">
+      <div class="rounded-2xl border border-white/15 bg-[#091026]/80 backdrop-blur-md p-2.5 sm:p-3 shadow-2xl">
+        <div class="flex items-center justify-between gap-2 mb-2 px-1">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xs sm:text-sm font-medium text-[#f4f3ef]" id="basketCountText">0 Wishes Waiting</span>
+            <span id="basketStatusPill" class="px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider bg-white/10 text-amber-200/90">Locked</span>
+          </div>
+          <button id="showAllSkyBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-medium border border-white/20 bg-white/5 hover:bg-white/15 text-white/90 transition cursor-pointer">Show All in Sky</button>
+        </div>
+        <div id="basketScroll" class="basket-scroll flex items-center gap-2.5 overflow-x-auto pb-1 min-h-[66px]"></div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Create Sky Modal -->
+  <div id="createSkyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#f4f3ef] text-[#1c2321] p-6 sm:p-7 shadow-2xl border border-black/10">
+      <div class="text-[11px] uppercase tracking-[0.18em] text-[#1f3329]/70 mb-1">Welcome to AtMidnight</div>
+      <h2 class="font-serif-editorial text-2xl sm:text-3xl mb-2">Create your midnight sky</h2>
+      <p class="text-sm text-[#1c2321]/70 mb-5 leading-relaxed">Share your link with friends so they can send you lanterns, fireworks, foil balloons, and biplane banners. Every wish unlocks at <strong>12:00 AM on January 1, 2027</strong>.</p>
+      <form id="createSkyForm" class="flex flex-col gap-4">
+        <div>
+          <label for="ownerNameInput" class="block text-xs font-medium text-[#1c2321]/80 mb-1.5">Your name</label>
+          <input id="ownerNameInput" type="text" required maxlength="32" placeholder="e.g. Raeesa" class="w-full px-3.5 py-2.5 rounded-xl border border-black/15 bg-white text-[#1c2321] text-sm focus:outline-none focus:ring-2 focus:ring-[#1f3329]/40" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#1c2321]/80 mb-1.5">Choose your sky atmosphere</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" data-create-theme="midnight" class="create-theme-btn py-2 px-2 rounded-xl border-2 border-[#1f3329] bg-[#050814] text-white text-xs font-medium cursor-pointer transition">Midnight</button>
+            <button type="button" data-create-theme="evening" class="create-theme-btn py-2 px-2 rounded-xl border border-black/15 bg-[#152149] text-white text-xs font-medium cursor-pointer transition">Evening</button>
+            <button type="button" data-create-theme="dusk" class="create-theme-btn py-2 px-2 rounded-xl border border-black/15 bg-[#4a2545] text-white text-xs font-medium cursor-pointer transition">Dusk</button>
+            <button type="button" data-create-theme="dawn" class="create-theme-btn py-2 px-2 rounded-xl border border-black/15 bg-[#3a4b6b] text-white text-xs font-medium cursor-pointer transition">Dawn</button>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-full bg-[#1f3329] hover:bg-[#16241d] text-[#f4f3ef] text-sm font-medium transition cursor-pointer">Create My Empty Sky →</button>
+      </form>
+      <button id="cancelCreateSkyBtn" type="button" class="hidden w-full mt-2.5 py-2 text-xs text-[#1c2321]/60 hover:text-[#1c2321] underline cursor-pointer">Back to current sky</button>
+    </div>
+  </div>
+
+  <!-- Send Wish Modal -->
+  <div id="sendWishModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+    <div class="w-full max-w-xl rounded-2xl bg-[#0e1633] border border-white/15 text-[#f4f3ef] shadow-2xl overflow-hidden my-auto">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+        <div>
+          <h3 class="font-serif-editorial text-xl">Send a Wish</h3>
+          <p class="text-xs text-white/55">Sending to <span id="sendToName" class="text-amber-200">Sky</span> • Locked until 2027</p>
+        </div>
+        <button id="closeSendWishBtn" type="button" class="p-1.5 rounded-full hover:bg-white/10 text-white/70 hover:text-white cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="p-5 max-h-[82dvh] overflow-y-auto flex flex-col gap-4">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button type="button" data-wish-type="lantern" class="wish-tab px-2 py-2.5 rounded-xl border border-amber-300/60 bg-amber-300/15 text-xs font-medium transition cursor-pointer">🏮 Sky Lantern</button>
+          <button type="button" data-wish-type="firework" class="wish-tab px-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-medium transition cursor-pointer">🎆 Firework</button>
+          <button type="button" data-wish-type="balloon" class="wish-tab px-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-medium transition cursor-pointer">🎈 Balloon</button>
+          <button type="button" data-wish-type="biplane" class="wish-tab px-2 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-medium transition cursor-pointer">✈️ Biplane</button>
+        </div>
+        <div id="wishPreviewBox" class="w-full h-36 rounded-xl border border-white/10 bg-[#050814] flex items-center justify-center overflow-hidden relative px-3"></div>
+        <div class="grid grid-cols-1 gap-3">
+          <div>
+            <label for="senderNameInput" class="block text-xs text-white/75 mb-1">Your name</label>
+            <input id="senderNameInput" type="text" maxlength="28" placeholder="e.g. Eshaal" class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder-white/30 focus:outline-none focus:border-amber-300/60" />
+          </div>
+          <div>
+            <label for="wishMessageInput" class="block text-xs text-white/75 mb-1">Your New Year's message</label>
+            <textarea id="wishMessageInput" rows="3" maxlength="320" placeholder="Write something warm for 2027..." class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder-white/30 focus:outline-none focus:border-amber-300/60 resize-none"></textarea>
+          </div>
+        </div>
+        <div id="dynamicOptionsArea" class="flex flex-col gap-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/10"></div>
+        <button id="submitWishBtn" type="button" class="w-full py-3 rounded-full bg-[#f4f3ef] hover:bg-white text-[#1f3329] font-semibold text-sm transition cursor-pointer shadow-lg">Send Wish to Sky</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Message Card Modal -->
+  <div id="messageCardModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#f4f3ef] text-[#1c2321] p-6 sm:p-8 shadow-2xl border border-black/10">
+      <div id="msgProgress" class="text-[11px] font-medium text-[#1c2321]/50 mb-4">1 of 1</div>
+      <p id="msgBody" class="font-serif-editorial text-xl sm:text-2xl leading-snug text-[#1c2321] mb-6 whitespace-pre-wrap break-words">Happy New Year!</p>
+      <div class="border-t border-black/10 pt-4 mb-5">
+        <div id="msgSenderLine" class="font-serif-editorial italic text-base text-[#1c2321]">From Friend</div>
+        <div id="msgDateLine" class="text-[11px] text-[#1c2321]/50 mt-0.5">Left on December 27, 2026.</div>
+      </div>
+      <button id="nextWishBtn" type="button" class="w-full py-3.5 rounded-full bg-[#1f3329] hover:bg-[#16241d] text-[#f4f3ef] text-sm font-medium transition cursor-pointer mb-3">Next Wish →</button>
+      <label class="flex items-center gap-2 text-xs text-[#1c2321]/80 mb-5 cursor-pointer select-none">
+        <input id="showSenderCheckbox" type="checkbox" checked class="w-3.5 h-3.5 accent-[#1f3329] rounded" />
+        <span>Show who sent it</span>
+      </label>
+      <div class="flex items-center justify-between gap-3">
+        <button id="shareCardBtn" type="button" class="flex-1 py-2.5 px-4 rounded-full border border-black/15 bg-white/60 hover:bg-white text-xs font-medium text-[#1c2321] transition flex items-center justify-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          Share
+        </button>
+        <button id="backToSkyBtn" type="button" class="py-2.5 px-3 text-xs font-medium text-[#1c2321]/75 hover:text-[#1c2321] underline underline-offset-4 cursor-pointer">Back to the Sky</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Link Modal -->
+  <div id="shareModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#f4f3ef] text-[#1c2321] p-6 shadow-2xl border border-black/10">
+      <h3 class="font-serif-editorial text-2xl mb-1.5">Share your sky</h3>
+      <p class="text-xs text-[#1c2321]/70 mb-4 leading-relaxed">Anyone with this link can send you wishes that stay locked until January 1, 2027, at 12:00 AM.</p>
+      <div class="flex items-center gap-2 mb-4">
+        <input id="shareLinkInput" type="text" readonly class="flex-1 px-3 py-2 rounded-xl bg-white border border-black/15 text-xs text-[#1c2321] focus:outline-none" />
+        <button id="copyShareUrlBtn" type="button" class="px-4 py-2 rounded-xl bg-[#1f3329] text-[#f4f3ef] text-xs font-medium hover:bg-[#16241d] cursor-pointer">Copy</button>
+      </div>
+      <div class="flex flex-col gap-2">
+        <button id="closeShareModalBtn" type="button" class="w-full py-2 text-xs text-[#1c2321]/60 hover:text-[#1c2321] cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-28 left-1/2 -translate-x-1/2 z-[60] hidden px-4 py-2 rounded-full bg-[#f4f3ef] text-[#1c2321] text-xs font-medium shadow-xl border border-black/10 max-w-[90vw] text-center"></div>
+
+  <script>
+    // Firebase Realtime Database REST API (no external SDK required)
+    const RTDB_BASE = "https://atmidnight27-default-rtdb.asia-southeast1.firebasedatabase.app";
+    window.CloudDB = {
+      enabled: true,
+      async saveSkyMeta(skyId, ownerName, theme) {
+        if (!skyId) return false;
+        try {
+          const res = await fetch(`${RTDB_BASE}/skies/${encodeURIComponent(skyId)}.json`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ownerName, theme, updatedAt: Date.now() })
+          });
+          return res.ok;
+        } catch (e) { console.warn("RTDB saveSkyMeta failed:", e); return false; }
+      },
+      async loadSky(skyId) {
+        if (!skyId) return null;
+        try {
+          const res = await fetch(`${RTDB_BASE}/skies/${encodeURIComponent(skyId)}.json`, { cache: "no-store" });
+          if (!res.ok) return null;
+          return await res.json();
+        } catch (e) { console.warn("RTDB loadSky failed:", e); return null; }
+      },
+      async loadWishes(skyId) {
+        const data = await this.loadSky(skyId);
+        if (!data || !data.wishes) return [];
+        return Object.values(data.wishes).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      },
+      async addWish(skyId, wish) {
+        if (!skyId) return false;
+        try {
+          const res = await fetch(`${RTDB_BASE}/skies/${encodeURIComponent(skyId)}/wishes.json`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...wish, createdAt: Date.now() })
+          });
+          return res.ok;
+        } catch (e) { console.warn("RTDB addWish failed:", e); return false; }
+      }
+    };
+  </script>
+
+  <script>
+    const AudioEngine = {
+      ctx: null, enabled: true,
+      init() {
+        if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      },
+      playClick() {
+        if (!this.enabled) return; this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(280, t + 0.06);
+        g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+        o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + 0.08);
+      },
+      playLantern() {
+        if (!this.enabled) return; this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime, len = this.ctx.sampleRate * 1.4, buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        const n = this.ctx.createBufferSource(); n.buffer = buf;
+        const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(180, t); f.frequency.exponentialRampToValueAtTime(620, t + 0.9);
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.09, t + 0.5); g.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+        n.connect(f); f.connect(g); g.connect(this.ctx.destination); n.start(t); n.stop(t + 1.4);
+      },
+      playBalloon() {
+        if (!this.enabled) return; this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(480, t + 0.45);
+        g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+        o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + 0.52);
+      },
+      playFireworkWhistle() {
+        if (!this.enabled) return; this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(360, t); o.frequency.exponentialRampToValueAtTime(1350, t + 0.75);
+        g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+        o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + 0.82);
+      },
+      playFireworkBoom() {
+        if (!this.enabled) return; this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime, len = this.ctx.sampleRate * 1.1, buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        const n = this.ctx.createBufferSource(); n.buffer = buf;
+        const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(80, t + 1.0);
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.24, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.05);
+        n.connect(f); f.connect(g); g.connect(this.ctx.destination); n.start(t); n.stop(t + 1.1);
+      },
+      playPropeller() {
+        if (!this.enabled) return; this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime, o = this.ctx.createOscillator(), lfo = this.ctx.createOscillator(), lg = this.ctx.createGain(), g = this.ctx.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(78, t); lfo.frequency.setValueAtTime(19, t); lg.gain.setValueAtTime(12, t);
+        lfo.connect(lg); lg.connect(o.frequency);
+        const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(220, t);
+        g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.07, t + 0.8); g.gain.setValueAtTime(0.07, t + 4.8); g.gain.exponentialRampToValueAtTime(0.001, t + 6.4);
+        o.connect(f); f.connect(g); g.connect(this.ctx.destination); o.start(t); lfo.start(t); o.stop(t + 6.5); lfo.stop(t + 6.5);
+      }
+    };
+
+    const QUICK_SWATCHES = [
+      { label: 'Gold', hex: '#D4AF37' }, { label: 'Silver', hex: '#C0C0C0' }, { label: 'Rose Gold', hex: '#E5A39B' },
+      { label: 'Amber', hex: '#F59E0B' }, { label: 'Ruby', hex: '#DC2626' }, { label: 'Sapphire', hex: '#3B82F6' },
+      { label: 'Emerald', hex: '#10B981' }, { label: 'Violet', hex: '#8B5CF6' }, { label: 'Cream', hex: '#F4F3EF' }
+    ];
+    function shadeColor(hex, percent) {
+      let c = hex.replace('#', ''); if (c.length === 3) c = c.split('').map(x => x + x).join('');
+      const num = parseInt(c, 16);
+      const r = Math.min(255, Math.max(0, (num >> 16) + Math.round(2.55 * percent)));
+      const g = Math.min(255, Math.max(0, ((num >> 8) & 0xFF) + Math.round(2.55 * percent)));
+      const b = Math.min(255, Math.max(0, (num & 0xFF) + Math.round(2.55 * percent)));
+      return `#${(1 << 24 | r << 16 | g << 8 | b).toString(16).slice(1)}`;
+    }
+    function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+    let svgUid = 0; function uid(p) { return `${p}_${++svgUid}`; }
+
+    function renderBalloonSVG(shape, finish, color, size = 96) {
+      const id = uid('bln'), light = shadeColor(color, 36), mid = color, dark = shadeColor(color, -32), isFoil = finish === 'foil';
+      const gradDef = isFoil
+        ? `<linearGradient id="${id}_g" x1="0%" y1="0%" x2="100%" y2="100%">
+             <stop offset="0%" stop-color="${light}"/><stop offset="22%" stop-color="${mid}"/>
+             <stop offset="42%" stop-color="${dark}"/><stop offset="58%" stop-color="${light}"/>
+             <stop offset="78%" stop-color="${mid}"/><stop offset="100%" stop-color="${dark}"/>
+           </linearGradient>`
+        : `<radialGradient id="${id}_g" cx="35%" cy="28%" r="70%">
+             <stop offset="0%" stop-color="${light}"/><stop offset="55%" stop-color="${mid}"/><stop offset="100%" stop-color="${dark}"/>
+           </radialGradient>`;
+      const sheen = isFoil ? `<path d="M26 50 Q50 46 74 52" stroke="${light}" stroke-opacity="0.22" stroke-width="1" fill="none"/>` : '';
+      let body = '';
+      if (shape === 'round') {
+        body = `<ellipse cx="50" cy="48" rx="30" ry="34" fill="url(#${id}_g)" stroke="${isFoil ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.12)'}" stroke-width="${isFoil ? 1.5 : 0.8}"/><polygon points="46,81 54,81 52,87 48,87" fill="${dark}"/>${sheen}`;
+      } else if (shape === 'star') {
+        body = `<polygon points="50,12 60,36 86,38 66,55 72,80 50,66 28,80 34,55 14,38 40,36" fill="url(#${id}_g)" stroke="${isFoil ? '#fff' : dark}" stroke-opacity="${isFoil ? 0.5 : 0.25}" stroke-width="1.6" stroke-linejoin="round"/>${sheen}`;
+      } else if (shape === 'heart') {
+        body = `<path d="M50 82 C50 82 14 58 14 35 C14 21 25 13 36 13 C43 13 48 18 50 24 C52 18 57 13 64 13 C75 13 86 21 86 35 C86 58 50 82 50 82 Z" fill="url(#${id}_g)" stroke="${isFoil ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.15)'}" stroke-width="1.5"/>${sheen}`;
+      } else if (shape === 'crescent') {
+        body = `<path d="M62 14 C38 14 19 32 19 52 C19 72 38 86 62 86 C71 86 79 83 85 78 C64 80 46 67 46 50 C46 33 61 20 80 21 C75 16 69 14 62 14 Z" fill="url(#${id}_g)" stroke="${isFoil ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.15)'}" stroke-width="1.5"/>${sheen}`;
+      } else if (shape === 'peppermint') {
+        const stripe = isFoil ? '#fff0f5' : '#f4f3ef';
+        body = `<clipPath id="${id}_cp"><circle cx="50" cy="48" r="32"/></clipPath><circle cx="50" cy="48" r="32" fill="url(#${id}_g)" stroke="${isFoil ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.15)'}" stroke-width="1.6"/>
+          <g clip-path="url(#${id}_cp)"><path d="M50 48 Q64 26 84 32 L78 16 Q56 18 50 48 Z" fill="${stripe}" opacity="0.9"/><path d="M50 48 Q74 62 66 84 L82 72 Q78 52 50 48 Z" fill="${stripe}" opacity="0.9"/><path d="M50 48 Q36 74 16 64 L22 82 Q44 76 50 48 Z" fill="${stripe}" opacity="0.9"/><path d="M50 48 Q26 32 34 12 L16 24 Q22 44 50 48 Z" fill="${stripe}" opacity="0.9"/></g>${sheen}`;
+      } else if (shape === 'car') {
+        body = `<g><path d="M18 58 L24 38 C27 32 34 29 44 29 L58 29 C67 29 73 34 76 42 L84 44 C88 45 90 48 90 52 L90 58 Z" fill="url(#${id}_g)" stroke="${isFoil ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.2)'}" stroke-width="1.6"/><path d="M31 40 L35 33 L56 33 C62 33 65 36 67 40 Z" fill="#0b132b" opacity="0.55"/><circle cx="31" cy="60" r="8" fill="#1b2230" stroke="#c0c0c0" stroke-width="2"/><circle cx="71" cy="60" r="8" fill="#1b2230" stroke="#c0c0c0" stroke-width="2"/>${sheen}</g>`;
+      }
+      return `<svg width="${size}" height="${Math.round(size * 1.18)}" viewBox="0 0 100 118" fill="none"><defs>${gradDef}</defs><path d="M50 86 Q44 98 52 106 Q56 111 49 116" stroke="rgba(244,243,239,0.55)" stroke-width="1.4" fill="none"/>${body}</svg>`;
+    }
+
+    function renderLanternSVG(pattern, flameColor, size = 96) {
+      const id = uid('lnt');
+      let pat = '';
+      if (pattern === 'sun') pat = `<circle cx="50" cy="48" r="10" stroke="#5c2d06" stroke-width="1.8" fill="none" opacity="0.65"/><g stroke="#5c2d06" stroke-width="1.5" opacity="0.6"><line x1="50" y1="30" x2="50" y2="34"/><line x1="50" y1="62" x2="50" y2="66"/><line x1="32" y1="48" x2="36" y2="48"/><line x1="64" y1="48" x2="68" y2="48"/></g>`;
+      else if (pattern === 'moon') pat = `<path d="M54 34 C44 35 37 42 37 50 C37 58 44 65 54 64 C47 62 44 56 44 49 C44 42 48 36 54 34 Z" fill="#5c2d06" opacity="0.55"/><circle cx="60" cy="41" r="1.5" fill="#5c2d06" opacity="0.6"/>`;
+      else if (pattern === 'flower') pat = `<g transform="translate(50 48)" fill="none" stroke="#5c2d06" stroke-width="1.5" opacity="0.6"><circle cx="0" cy="-9" r="5"/><circle cx="0" cy="9" r="5"/><circle cx="-9" cy="0" r="5"/><circle cx="9" cy="0" r="5"/><circle cx="0" cy="0" r="3" fill="#5c2d06"/></g>`;
+      else pat = `<polygon points="50,30 66,48 50,66 34,48" stroke="#5c2d06" stroke-width="1.6" fill="none" opacity="0.6"/><polygon points="50,38 59,48 50,58 41,48" stroke="#5c2d06" stroke-width="1.2" fill="none" opacity="0.5"/>`;
+      return `<svg width="${size}" height="${Math.round(size * 1.15)}" viewBox="0 0 100 115" fill="none">
+        <defs>
+          <radialGradient id="${id}_glow" cx="50%" cy="76%" r="55%"><stop offset="0%" stop-color="${flameColor}" stop-opacity="0.95"/><stop offset="55%" stop-color="#f5c97a" stop-opacity="0.65"/><stop offset="100%" stop-color="#e3a049" stop-opacity="0"/></radialGradient>
+          <linearGradient id="${id}_paper" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#f8e1a6"/><stop offset="65%" stop-color="#f0b65b"/><stop offset="100%" stop-color="${flameColor}"/></linearGradient>
+        </defs>
+        <circle cx="50" cy="64" r="42" fill="url(#${id}_glow)"/>
+        <path d="M27 22 C27 14 73 14 73 22 L78 72 C78 82 65 88 50 88 C35 88 22 82 22 72 Z" fill="url(#${id}_paper)" stroke="#8c5414" stroke-width="1.2"/>
+        ${pat}
+        <ellipse cx="50" cy="88" rx="18" ry="4" fill="#5c2d06" opacity="0.6"/>
+        <path class="flame-glow" d="M50 72 C55 78 55 86 50 89 C45 86 45 78 50 72 Z" fill="${flameColor}"/>
+      </svg>`;
+    }
+
+    function renderBiplaneSVG(sender, bannerBg = '#F4F3EF', bannerText = '#1c2321', scale = 1) {
+      const label = `From: ${sender || 'Friend'}`;
+      const w = Math.round(520 * scale), h = Math.round(118 * scale);
+      return `<div class="flex items-center select-none" style="width:${w}px;height:${h}px;">
+        <div class="wavy-cloth relative flex items-center justify-center px-5 h-[62px] rounded-sm shadow-xl border border-black/10 shrink-0" style="width:${Math.round(330*scale)}px;background:${escapeHtml(bannerBg)};color:${escapeHtml(bannerText)};">
+          <span class="font-serif-editorial italic font-semibold tracking-wide truncate" style="font-size:${Math.round(22*scale)}px;">${escapeHtml(label)}</span>
+        </div>
+        <svg viewBox="0 0 190 110" class="shrink-0 -ml-1" style="width:${Math.round(190*scale)}px;height:${Math.round(110*scale)}px;" fill="none">
+          <line x1="2" y1="54" x2="48" y2="38" stroke="rgba(244,243,239,0.7)" stroke-width="1.5"/>
+          <line x1="2" y1="54" x2="48" y2="70" stroke="rgba(244,243,239,0.7)" stroke-width="1.5"/>
+          <path d="M46 56 L62 28 L82 32 L78 58 Z" fill="#b91c1c"/>
+          <path d="M44 58 L148 54 L168 64 L162 78 L96 82 L44 68 Z" fill="#dc2626"/>
+          <rect x="82" y="24" width="84" height="10" rx="5" fill="#ef4444"/>
+          <line x1="102" y1="34" x2="102" y2="56" stroke="#f4f3ef" stroke-width="2"/>
+          <line x1="146" y1="34" x2="146" y2="55" stroke="#f4f3ef" stroke-width="2"/>
+          <circle cx="114" cy="49" r="7" fill="#3f2616"/>
+          <circle cx="114" cy="47" r="4" fill="#f3c69f"/>
+          <circle cx="96" cy="92" r="10" fill="#18181b" stroke="#d4d4d8" stroke-width="2.5"/>
+          <line x1="96" y1="78" x2="96" y2="83" stroke="#e4e4e7" stroke-width="2.5"/>
+          <ellipse class="prop-spin" cx="176" cy="64" rx="4" ry="26" fill="#f4f3ef" opacity="0.9"/>
+        </svg>
+      </div>`;
+    }
+    const starCanvas = document.getElementById('starCanvas');
+    const starCtx = starCanvas.getContext('2d');
+    const fxCanvas = document.getElementById('fxCanvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let stars = [], particles = [], ambientSparks = [], fireworkText = null;
+
+    function resizeCanvases() {
+      starCanvas.width = fxCanvas.width = window.innerWidth;
+      starCanvas.height = fxCanvas.height = window.innerHeight;
+      const count = Math.min(180, Math.floor((starCanvas.width * starCanvas.height) / 9000));
+      stars = Array.from({ length: count }, () => ({ x: Math.random() * starCanvas.width, y: Math.random() * starCanvas.height, r: Math.random() * 1.45 + 0.35, a: Math.random() * 0.7 + 0.25, phase: Math.random() * Math.PI * 2 }));
+    }
+    const TARGET_DATE = new Date(2027, 0, 1, 0, 0, 0).getTime();
+    let state = { skyId: null, ownerName: '', theme: 'midnight', timezone: 'local', isOwner: true, previewUnlocked: false, wishes: [], showAllInSky: false, activeWishIndex: 0, isAnimating: false };
+    let selectedCreateTheme = 'midnight';
+    let previewAnimId = null;
+    const draft = {
+      type: 'lantern',
+      pattern: 'sun',
+      flameColor: '#F59E0B',
+      fwShape: 'heart',
+      fwColor: '#D4AF37',
+      balloonShape: 'star',
+      balloonFinish: 'foil',
+      balloonColor: '#D4AF37',
+      bannerBg: '#F4F3EF',
+      bannerText: '#1c2321'
+    };
+
+    function applySkyTheme(theme) {
+      const valid = ['midnight', 'evening', 'dusk', 'dawn'].includes(theme) ? theme : 'midnight';
+      state.theme = valid;
+      document.body.setAttribute('data-theme', valid);
+      document.querySelectorAll('.sky-theme-btn').forEach(btn => {
+        const active = btn.dataset.skyTheme === valid;
+        btn.classList.toggle('bg-white/20', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-white/65', !active);
+      });
+    }
+
+    function loadSkyWishes(skyId) {
+      if (!skyId) return [];
+      try {
+        const raw = localStorage.getItem(`atmidnight_wishes_${skyId}`);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveSkyWishes(skyId, wishes) {
+      if (!skyId) return;
+      try {
+        localStorage.setItem(`atmidnight_wishes_${skyId}`, JSON.stringify(wishes || []));
+      } catch {}
+    }
+
+    async function syncWishesFromCloud(skyId) {
+      if (!window.CloudDB || !window.CloudDB.enabled || !skyId) return;
+      const skyData = await window.CloudDB.loadSky(skyId);
+      if (skyData && typeof skyData === 'object') {
+        if (skyData.ownerName && (!state.ownerName || state.ownerName === 'Friend')) {
+          state.ownerName = skyData.ownerName;
+        }
+        if (skyData.theme && !state.isOwner) {
+          applySkyTheme(skyData.theme);
+        }
+        const cloudWishes = skyData.wishes
+          ? Object.values(skyData.wishes).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+          : [];
+        if (JSON.stringify(cloudWishes) !== JSON.stringify(state.wishes)) {
+          state.wishes = cloudWishes;
+          saveSkyWishes(skyId, cloudWishes);
+          renderUI();
+        } else if (skyData.ownerName) {
+          renderUI();
+        }
+      }
+    }
+
+    let pollTimer = null;
+    function startLivePolling(skyId) {
+      if (pollTimer) clearInterval(pollTimer);
+      if (!skyId) return;
+      pollTimer = setInterval(() => syncWishesFromCloud(skyId), 5000);
+    }
+
+    function isUnlocked() { return state.previewUnlocked || getTargetTimestamp() <= Date.now(); }
+    function getTargetTimestamp() {
+      if (!state.timezone || state.timezone === 'local') return TARGET_DATE;
+      try {
+        // Compute UTC instant corresponding to 2027-01-01 00:00:00 in the selected IANA timezone
+        const approxUtc = Date.UTC(2027, 0, 1, 0, 0, 0);
+        const fmt = new Intl.DateTimeFormat('en-US', {
+          timeZone: state.timezone,
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        const parts = Object.fromEntries(fmt.formatToParts(new Date(approxUtc)).map(p => [p.type, p.value]));
+        const tzAsUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour) % 24, Number(parts.minute), Number(parts.second));
+        return approxUtc + (approxUtc - tzAsUtc);
+      } catch {
+        return TARGET_DATE;
+      }
+    }
+    function spawnAmbientSpark() {
+      if (!isUnlocked() || ambientSparks.length > 90) return;
+      const cx = (0.15 + Math.random() * 0.7) * fxCanvas.width;
+      const cy = (0.14 + Math.random() * 0.36) * fxCanvas.height;
+      const palette = ['#D4AF37', '#FDE68A', '#E5A39B', '#93C5FD', '#F4F3EF'];
+      const color = palette[Math.floor(Math.random() * palette.length)];
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2, spd = 0.8 + Math.random() * 1.6;
+        ambientSparks.push({ x: cx, y: cy, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, alpha: 0.85, decay: 0.015 + Math.random() * 0.01, color, size: 1.5 + Math.random() * 1.2 });
+      }
+    }
+    setInterval(spawnAmbientSpark, 1400);
+
+    function drawStars() {
+      starCtx.clearRect(0, 0, starCanvas.width, starCanvas.height);
+      const t = performance.now() * 0.001;
+      for (const s of stars) {
+        starCtx.fillStyle = `rgba(244,243,239,${(s.a * (0.65 + 0.35 * Math.sin(t * 2 + s.phase))).toFixed(3)})`;
+        starCtx.beginPath(); starCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2); starCtx.fill();
+      }
+      if (particles.length === 0 && ambientSparks.length > 0) {
+        fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+        for (let i = ambientSparks.length - 1; i >= 0; i--) {
+          const sp = ambientSparks[i];
+          sp.x += sp.vx; sp.y += sp.vy; sp.vx *= 0.97; sp.vy *= 0.97; sp.vy += 0.02; sp.alpha -= sp.decay;
+          if (sp.alpha <= 0) { ambientSparks.splice(i, 1); continue; }
+          fxCtx.globalAlpha = sp.alpha * 0.65; fxCtx.fillStyle = sp.color;
+          fxCtx.beginPath(); fxCtx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2); fxCtx.fill();
+        }
+        fxCtx.globalAlpha = 1;
+      }
+      requestAnimationFrame(drawStars);
+    }
+    resizeCanvases(); drawStars(); window.addEventListener('resize', resizeCanvases);
+
+    function generateShapePoints(shape, scale) {
+      const pts = [], count = 90;
+      if (shape === 'heart') {
+        for (let i = 0; i < count; i++) {
+          const t = (i / count) * Math.PI * 2;
+          pts.push({ x: 16 * Math.pow(Math.sin(t), 3) * (scale / 16), y: -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * (scale / 16) });
+        }
+      } else if (shape === 'star') {
+        for (let i = 0; i < count; i++) {
+          const t = (i / count) * Math.PI * 2, r = i % 2 === 0 ? scale : scale * 0.45;
+          pts.push({ x: Math.cos(t - Math.PI / 2) * r, y: Math.sin(t - Math.PI / 2) * r });
+        }
+      } else if (shape === 'smiley') {
+        for (let i = 0; i < 60; i++) { const t = (i / 60) * Math.PI * 2; pts.push({ x: Math.cos(t) * scale, y: Math.sin(t) * scale }); }
+        for (let i = 0; i < 8; i++) { pts.push({ x: -scale * 0.35 + (Math.random() - 0.5) * 4, y: -scale * 0.25 + (Math.random() - 0.5) * 4 }); pts.push({ x: scale * 0.35 + (Math.random() - 0.5) * 4, y: -scale * 0.25 + (Math.random() - 0.5) * 4 }); }
+        for (let i = 0; i < 24; i++) { const t = Math.PI * 0.2 + (i / 23) * Math.PI * 0.6; pts.push({ x: Math.cos(t) * scale * 0.55, y: Math.sin(t) * scale * 0.52 }); }
+      } else if (shape === 'flower') {
+        for (let i = 0; i < count; i++) { const t = (i / count) * Math.PI * 2, r = scale * (0.6 + 0.4 * Math.cos(5 * t)); pts.push({ x: Math.cos(t) * r, y: Math.sin(t) * r }); }
+      } else {
+        for (let arm = 0; arm < 6; arm++) {
+          const a = (arm / 6) * Math.PI * 2;
+          for (let d = 0.2; d <= 1; d += 0.14) pts.push({ x: Math.cos(a) * scale * d, y: Math.sin(a) * scale * d });
+          const bx = Math.cos(a) * scale * 0.62, by = Math.sin(a) * scale * 0.62;
+          pts.push({ x: bx + Math.cos(a + 0.8) * scale * 0.25, y: by + Math.sin(a + 0.8) * scale * 0.25 });
+          pts.push({ x: bx + Math.cos(a - 0.8) * scale * 0.25, y: by + Math.sin(a - 0.8) * scale * 0.25 });
+        }
+      }
+      return pts;
+    }
+
+    function launchFireworkShow(wish, onComplete) {
+      AudioEngine.playFireworkWhistle();
+      const cx = fxCanvas.width / 2, cy = fxCanvas.height * 0.36, color = wish.color || '#D4AF37', start = performance.now();
+      function rocket(now) {
+        const p = Math.min(1, (now - start) / 850);
+        fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+        const ry = fxCanvas.height - (fxCanvas.height - cy) * (1 - Math.pow(1 - p, 2));
+        fxCtx.fillStyle = color; fxCtx.beginPath(); fxCtx.arc(cx, ry, 3.5, 0, Math.PI * 2); fxCtx.fill();
+        if (p < 1) return requestAnimationFrame(rocket);
+        AudioEngine.playFireworkBoom();
+        const pts = generateShapePoints(wish.shape || 'heart', Math.min(125, fxCanvas.width * 0.26));
+        particles = pts.map(pt => ({ x: cx, y: cy, vx: pt.x * 0.045, vy: pt.y * 0.045, alpha: 1, decay: 0.0042 + Math.random() * 0.003, color, size: Math.random() * 2 + 1.6 }));
+        fireworkText = { text: wish.sender || 'Friend', x: cx, y: cy + 6, alpha: 1 };
+        const boomStart = performance.now();
+        function explode(tNow) {
+          fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+          for (const pt of particles) {
+            pt.x += pt.vx; pt.y += pt.vy; pt.vx *= 0.985; pt.vy *= 0.985; pt.vy += 0.025; pt.alpha = Math.max(0, pt.alpha - pt.decay);
+            fxCtx.globalAlpha = pt.alpha; fxCtx.fillStyle = pt.color; fxCtx.beginPath(); fxCtx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); fxCtx.fill();
+          }
+          if (fireworkText && fireworkText.alpha > 0) {
+            fireworkText.alpha = Math.max(0, 1 - (tNow - boomStart) / 3800);
+            fxCtx.globalAlpha = fireworkText.alpha; fxCtx.font = 'italic 600 26px "Playfair Display", Georgia, serif'; fxCtx.textAlign = 'center'; fxCtx.fillStyle = '#fff9e6';
+            fxCtx.fillText(fireworkText.text, fireworkText.x, fireworkText.y);
+          }
+          fxCtx.globalAlpha = 1;
+          if (tNow - boomStart < 5000) requestAnimationFrame(explode);
+          else { fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height); onComplete(); }
+        }
+        requestAnimationFrame(explode);
+      }
+      requestAnimationFrame(rocket);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast'); el.textContent = msg; el.classList.remove('hidden'); el.classList.add('toast-enter');
+      clearTimeout(el._timer); el._timer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function updateCountdown() {
+      const diff = Math.max(0, getTargetTimestamp() - Date.now());
+      document.getElementById('cdDays').textContent = String(Math.floor(diff / 86400000)).padStart(2, '0');
+      document.getElementById('cdHours').textContent = String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0');
+      document.getElementById('cdMins').textContent = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+      document.getElementById('cdSecs').textContent = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+    }
+    setInterval(updateCountdown, 1000); updateCountdown();
+
+    function renderUI() {
+      const unlocked = isUnlocked();
+      document.getElementById('roleBadge').textContent = state.isOwner ? 'Sky Owner' : 'Visitor';
+      document.getElementById('nyHeaderBadge').classList.toggle('hidden', !unlocked);
+      document.getElementById('nyHeaderBadge').classList.toggle('inline-flex', unlocked);
+      document.getElementById('skyOwnerSubtitle').textContent = state.ownerName ? `${state.ownerName}'s 2027 Midnight Sky` : 'Create your sky to begin';
+      document.getElementById('basketStatusPill').textContent = unlocked ? 'Unlocked' : 'Locked';
+      document.getElementById('basketCountText').textContent = `${state.wishes.length} ${state.wishes.length === 1 ? 'Wish' : 'Wishes'} Waiting`;
+
+      const centerStage = document.getElementById('centerStage');
+      const cornerBar = document.getElementById('unlockedCornerActions');
+      const row = document.getElementById('actionButtonsRow');
+
+      if (unlocked) {
+        centerStage.classList.add('hidden');
+        row.innerHTML = '';
+        cornerBar.classList.remove('hidden');
+        cornerBar.classList.add('flex');
+        cornerBar.innerHTML = state.isOwner
+          ? `<button id="cornerShareBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#f4f3ef] text-[#1f3329] text-xs font-medium hover:bg-white transition cursor-pointer">Share</button>
+             <button id="cornerNewBtn" type="button" class="px-3 py-1.5 rounded-full border border-white/25 bg-white/5 hover:bg-white/10 text-white text-xs transition cursor-pointer">New Sky</button>`
+          : `<button id="cornerSendBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#f4f3ef] text-[#1f3329] text-xs font-medium hover:bg-white transition cursor-pointer">Send a Wish</button>
+             <button id="cornerCreateBtn" type="button" class="px-3 py-1.5 rounded-full border border-white/25 bg-white/5 hover:bg-white/10 text-white text-xs transition cursor-pointer">Create Sky</button>`;
+        document.getElementById('cornerShareBtn')?.addEventListener('click', openShareModal);
+        document.getElementById('cornerNewBtn')?.addEventListener('click', () => openCreateSkyModal(true));
+        document.getElementById('cornerSendBtn')?.addEventListener('click', openSendWishModal);
+        document.getElementById('cornerCreateBtn')?.addEventListener('click', () => openCreateSkyModal(true));
+      } else {
+        centerStage.classList.remove('hidden');
+        cornerBar.classList.add('hidden');
+        cornerBar.classList.remove('flex');
+        cornerBar.innerHTML = '';
+        if (state.isOwner) {
+          row.innerHTML = `
+            <button id="copyLinkMainBtn" type="button" class="px-5 py-2.5 rounded-full bg-[#f4f3ef] text-[#1f3329] text-sm font-medium hover:bg-white transition cursor-pointer shadow-lg">Copy Shareable Link</button>
+            <button id="switchCreateBtn" type="button" class="px-4 py-2.5 rounded-full border border-white/25 bg-white/5 hover:bg-white/10 text-white text-sm transition cursor-pointer">New Sky</button>`;
+          document.getElementById('copyLinkMainBtn').addEventListener('click', openShareModal);
+          document.getElementById('switchCreateBtn').addEventListener('click', () => openCreateSkyModal(true));
+        } else {
+          row.innerHTML = `
+            <button id="sendWishMainBtn" type="button" class="px-5 py-2.5 rounded-full bg-[#f4f3ef] text-[#1f3329] text-sm font-medium hover:bg-white transition cursor-pointer shadow-lg">Send a Wish</button>
+            <button id="createOwnSkyBtn" type="button" class="px-4 py-2.5 rounded-full border border-white/25 bg-white/5 hover:bg-white/10 text-white text-sm transition cursor-pointer">Create Your Own Sky</button>`;
+          document.getElementById('sendWishMainBtn').addEventListener('click', openSendWishModal);
+          document.getElementById('createOwnSkyBtn').addEventListener('click', () => openCreateSkyModal(true));
+        }
+      }
+
+      const basket = document.getElementById('basketScroll');
+      if (state.wishes.length === 0) {
+        basket.innerHTML = `<div class="w-full text-center text-xs text-white/45 py-3">No wishes yet — share your sky link so friends can leave gifts for 2027.</div>`;
+      } else {
+        const iconMap = { lantern: '🏮', firework: '🎆', balloon: '🎈', biplane: '✈️' };
+        const visibleWishes = state.wishes.slice(0, 25);
+        basket.innerHTML = visibleWishes.map((w, i) => `
+          <button type="button" data-wish-idx="${i}" class="basket-item shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/15 transition cursor-pointer">
+            <span class="text-lg">${iconMap[w.type] || '✨'}</span>
+            <div class="text-left">
+              <div class="text-xs font-medium text-[#f4f3ef] max-w-[110px] truncate">${unlocked ? escapeHtml(w.sender) : 'Sealed Wish'}</div>
+              <div class="text-[10px] text-white/50 capitalize">${w.type}</div>
+            </div>
+          </button>`).join('') + (state.wishes.length > 25
+          ? `<div class="shrink-0 px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-[11px] text-white/60">+${state.wishes.length - 25} more</div>`
+          : '');
+        basket.querySelectorAll('.basket-item').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.wishIdx);
+            if (!isUnlocked()) return showToast('Wishes are locked until Jan 1, 2027 at 12:00 AM!');
+            openWishAnimation(idx);
+          });
+        });
+      }
+      renderAmbientSky();
+    }
+
+    function renderAmbientSky() {
+      const layer = document.getElementById('skyAmbientLayer');
+      if (!state.showAllInSky || state.wishes.length === 0) { layer.innerHTML = ''; return; }
+      layer.innerHTML = state.wishes.slice(0, 25).map((w, i) => {
+        const left = 5 + ((i * 23) % 86), top = 12 + ((i * 17) % 58);
+        let el = '';
+        if (w.type === 'lantern') el = renderLanternSVG(w.pattern || 'sun', w.flameColor || '#F59E0B', 44);
+        else if (w.type === 'balloon') el = renderBalloonSVG(w.shape || 'star', w.finish || 'foil', w.color || '#D4AF37', 44);
+        else if (w.type === 'biplane') el = `<div class="text-xl opacity-80">✈️</div>`;
+        else el = `<div class="text-xl opacity-80">🎆</div>`;
+        return `<div class="ambient-item absolute" style="left:${left}%; top:${top}%; --dur:${6 + (i % 5)}s; --delay:-${i * 0.4}s;">${el}</div>`;
+      }).join('');
+    }
+
+    function openWishAnimation(idx) {
+      if (state.isAnimating) return;
+      const wish = state.wishes[idx]; if (!wish) return;
+      state.activeWishIndex = idx; state.isAnimating = true;
+      const stage = document.getElementById('animationStage'); stage.innerHTML = '';
+      const finish = () => { stage.innerHTML = ''; state.isAnimating = false; showMessageCard(idx); };
+      if (wish.type === 'lantern') {
+        AudioEngine.playLantern();
+        stage.innerHTML = `<div class="animate-rise-center">${renderLanternSVG(wish.pattern, wish.flameColor, 130)}</div>`;
+        setTimeout(finish, 3900);
+      } else if (wish.type === 'balloon') {
+        AudioEngine.playBalloon();
+        stage.innerHTML = `<div class="animate-rise-center">${renderBalloonSVG(wish.shape, wish.finish, wish.color, 130)}</div>`;
+        setTimeout(finish, 3900);
+      } else if (wish.type === 'biplane') {
+        AudioEngine.playPropeller();
+        stage.innerHTML = `<div class="animate-fly-across">${renderBiplaneSVG(wish.sender, wish.bannerBg, wish.bannerText, 1)}</div>`;
+        setTimeout(finish, 7200);
+      } else {
+        launchFireworkShow(wish, finish);
+      }
+    }
+
+    function showMessageCard(idx) {
+      const w = state.wishes[idx]; if (!w) return;
+      document.getElementById('msgProgress').textContent = `${idx + 1} of ${state.wishes.length}`;
+      document.getElementById('msgBody').textContent = w.message;
+      const show = document.getElementById('showSenderCheckbox').checked;
+      document.getElementById('msgSenderLine').textContent = show ? `From ${w.sender}` : 'From a Secret Admirer';
+      document.getElementById('msgDateLine').textContent = `Left on ${w.date || 'December 27, 2026'}.`;
+      const m = document.getElementById('messageCardModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    document.getElementById('showSenderCheckbox').addEventListener('change', () => {
+      const w = state.wishes[state.activeWishIndex]; if (!w) return;
+      document.getElementById('msgSenderLine').textContent = document.getElementById('showSenderCheckbox').checked ? `From ${w.sender}` : 'From a Secret Admirer';
+    });
+    document.getElementById('nextWishBtn').addEventListener('click', () => {
+      AudioEngine.playClick();
+      document.getElementById('messageCardModal').classList.add('hidden');
+      document.getElementById('messageCardModal').classList.remove('flex');
+      openWishAnimation((state.activeWishIndex + 1) % state.wishes.length);
+    });
+    document.getElementById('backToSkyBtn').addEventListener('click', () => {
+      AudioEngine.playClick();
+      document.getElementById('messageCardModal').classList.add('hidden');
+      document.getElementById('messageCardModal').classList.remove('flex');
+    });
+    document.getElementById('shareCardBtn').addEventListener('click', openShareModal);
+
+    function stopPreviewAnim() { if (previewAnimId) { cancelAnimationFrame(previewAnimId); previewAnimId = null; } }
+    function startFireworkPreviewCanvas(shape, color) {
+      stopPreviewAnim();
+      const box = document.getElementById('wishPreviewBox');
+      box.innerHTML = `<canvas id="fwPreviewCanvas" class="w-full h-full block"></canvas>`;
+      const canvas = document.getElementById('fwPreviewCanvas'), rect = box.getBoundingClientRect();
+      canvas.width = Math.max(240, rect.width || 320); canvas.height = Math.max(120, rect.height || 140);
+      const ctx = canvas.getContext('2d'), cx = canvas.width / 2, cy = canvas.height / 2, scale = Math.min(canvas.width, canvas.height) * 0.34;
+      let pts = [], start = performance.now();
+      const reset = now => { pts = generateShapePoints(shape, scale).map(p => ({ x: cx, y: cy, vx: p.x * 0.032, vy: p.y * 0.032, size: Math.random() * 1.4 + 1.2 })); start = now; };
+      reset(performance.now());
+      function loop(now) {
+        if (!document.getElementById('fwPreviewCanvas')) return stopPreviewAnim();
+        const e = now - start; if (e > 2400) reset(now);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const p of pts) {
+          p.x += p.vx; p.y += p.vy; p.vx *= 0.96; p.vy *= 0.96; p.vy += 0.012;
+          ctx.globalAlpha = Math.max(0, 1 - e / 2200); ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1; previewAnimId = requestAnimationFrame(loop);
+      }
+      previewAnimId = requestAnimationFrame(loop);
+    }
+
+    function updateWishPreview() {
+      stopPreviewAnim();
+      const box = document.getElementById('wishPreviewBox'), sender = document.getElementById('senderNameInput').value.trim() || 'Your Name';
+      if (draft.type === 'lantern') box.innerHTML = renderLanternSVG(draft.pattern, draft.flameColor, 100);
+      else if (draft.type === 'firework') startFireworkPreviewCanvas(draft.fwShape, draft.fwColor);
+      else if (draft.type === 'balloon') box.innerHTML = renderBalloonSVG(draft.balloonShape, draft.balloonFinish, draft.balloonColor, 102);
+      else box.innerHTML = renderBiplaneSVG(sender, draft.bannerBg, draft.bannerText, 0.72);
+    }
+
+    function swatchRowHTML(id, current) {
+      return `<div class="flex flex-wrap items-center gap-1.5 mt-1">
+        ${QUICK_SWATCHES.map(s => `<button type="button" data-swatch-target="${id}" data-hex="${s.hex}" title="${s.label}" class="w-6 h-6 rounded-full border ${current.toLowerCase() === s.hex.toLowerCase() ? 'border-white scale-110' : 'border-white/25'} cursor-pointer" style="background:${s.hex}"></button>`).join('')}
+        <input type="color" data-picker-target="${id}" value="${current}" class="swatch-picker w-7 h-6 rounded-md" />
+      </div>`;
+    }
+
+    function renderDynamicOptions() {
+      const area = document.getElementById('dynamicOptionsArea');
+      if (draft.type === 'lantern') {
+        area.innerHTML = `
+          <div><div class="text-[11px] uppercase tracking-wider text-white/60 mb-1">Lantern Pattern</div>
+            <div class="grid grid-cols-4 gap-1.5">${['sun','moon','flower','geometric'].map(p => `<button type="button" data-opt="pattern" data-val="${p}" class="opt-btn py-1.5 rounded-lg border text-xs capitalize cursor-pointer ${draft.pattern===p?'border-amber-300 bg-amber-300/20':'border-white/15 bg-white/5'}">${p}</button>`).join('')}</div>
+          </div>
+          <div><div class="text-[11px] uppercase tracking-wider text-white/60">Flame Color</div>${swatchRowHTML('flameColor', draft.flameColor)}</div>`;
+      } else if (draft.type === 'firework') {
+        area.innerHTML = `
+          <div><div class="text-[11px] uppercase tracking-wider text-white/60 mb-1">Burst Shape</div>
+            <div class="grid grid-cols-5 gap-1.5">${['heart','star','smiley','flower','snowflake'].map(p => `<button type="button" data-opt="fwShape" data-val="${p}" class="opt-btn py-1.5 rounded-lg border text-xs capitalize cursor-pointer ${draft.fwShape===p?'border-amber-300 bg-amber-300/20':'border-white/15 bg-white/5'}">${p}</button>`).join('')}</div>
+          </div>
+          <div><div class="text-[11px] uppercase tracking-wider text-white/60">Explosion Color</div>${swatchRowHTML('fwColor', draft.fwColor)}</div>`;
+      } else if (draft.type === 'balloon') {
+        area.innerHTML = `
+          <div class="flex gap-2">
+            <button type="button" data-opt="balloonFinish" data-val="foil" class="opt-btn flex-1 py-1.5 rounded-lg border text-xs cursor-pointer ${draft.balloonFinish==='foil'?'border-amber-300 bg-amber-300/20':'border-white/15 bg-white/5'}">Foil / Aluminum</button>
+            <button type="button" data-opt="balloonFinish" data-val="matte" class="opt-btn flex-1 py-1.5 rounded-lg border text-xs cursor-pointer ${draft.balloonFinish==='matte'?'border-amber-300 bg-amber-300/20':'border-white/15 bg-white/5'}">Matte Finish</button>
+          </div>
+          <div><div class="text-[11px] uppercase tracking-wider text-white/60 mb-1">Shape</div>
+            <div class="grid grid-cols-3 gap-1.5">${['round','star','peppermint','crescent','heart','car'].map(s => `<button type="button" data-opt="balloonShape" data-val="${s}" class="opt-btn py-1.5 rounded-lg border text-xs capitalize cursor-pointer ${draft.balloonShape===s?'border-amber-300 bg-amber-300/20':'border-white/15 bg-white/5'}">${s}</button>`).join('')}</div>
+          </div>
+          <div><div class="text-[11px] uppercase tracking-wider text-white/60">Balloon Color</div>${swatchRowHTML('balloonColor', draft.balloonColor)}</div>`;
+      } else {
+        area.innerHTML = `
+          <div><div class="text-[11px] uppercase tracking-wider text-white/60">Banner Background Color</div>${swatchRowHTML('bannerBg', draft.bannerBg)}</div>
+          <div><div class="text-[11px] uppercase tracking-wider text-white/60">Banner Text Color</div>${swatchRowHTML('bannerText', draft.bannerText)}</div>`;
+      }
+      area.querySelectorAll('.opt-btn').forEach(b => b.addEventListener('click', () => { draft[b.dataset.opt] = b.dataset.val; renderDynamicOptions(); updateWishPreview(); AudioEngine.playClick(); }));
+      area.querySelectorAll('[data-swatch-target]').forEach(b => b.addEventListener('click', () => { draft[b.dataset.swatchTarget] = b.dataset.hex; renderDynamicOptions(); updateWishPreview(); AudioEngine.playClick(); }));
+      area.querySelectorAll('[data-picker-target]').forEach(inp => inp.addEventListener('input', () => { draft[inp.dataset.pickerTarget] = inp.value; updateWishPreview(); }));
+    }
+
+    function openSendWishModal() {
+      AudioEngine.playClick();
+      document.getElementById('sendToName').textContent = state.ownerName || 'Sky';
+      document.getElementById('sendWishModal').classList.remove('hidden');
+      document.getElementById('sendWishModal').classList.add('flex');
+      renderDynamicOptions(); updateWishPreview();
+    }
+    function closeSendWishModal() {
+      stopPreviewAnim();
+      document.getElementById('sendWishModal').classList.add('hidden');
+      document.getElementById('sendWishModal').classList.remove('flex');
+    }
+
+    document.getElementById('closeSendWishBtn').addEventListener('click', closeSendWishModal);
+    document.getElementById('senderNameInput').addEventListener('input', () => { if (draft.type === 'biplane') updateWishPreview(); });
+    document.querySelectorAll('.wish-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        draft.type = tab.dataset.wishType;
+        document.querySelectorAll('.wish-tab').forEach(t => {
+          const a = t.dataset.wishType === draft.type;
+          t.className = `wish-tab px-2 py-2.5 rounded-xl border text-xs font-medium transition cursor-pointer ${a ? 'border-amber-300/60 bg-amber-300/15' : 'border-white/15 bg-white/5'}`;
+        });
+        renderDynamicOptions(); updateWishPreview(); AudioEngine.playClick();
+      });
+    });
+    document.getElementById('submitWishBtn').addEventListener('click', async () => {
+      const sender = document.getElementById('senderNameInput').value.trim();
+      const message = document.getElementById('wishMessageInput').value.trim();
+      if (!sender || !message) return showToast('Please enter both your name and a New Year’s message.');
+      const d = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+      const wish = { type: draft.type, sender, message, date: d };
+      if (draft.type === 'lantern') { wish.pattern = draft.pattern; wish.flameColor = draft.flameColor; }
+      else if (draft.type === 'firework') { wish.shape = draft.fwShape; wish.color = draft.fwColor; }
+      else if (draft.type === 'balloon') { wish.shape = draft.balloonShape; wish.finish = draft.balloonFinish; wish.color = draft.balloonColor; }
+      else { wish.bannerBg = draft.bannerBg; wish.bannerText = draft.bannerText; }
+      state.wishes.push(wish);
+      saveSkyWishes(state.skyId, state.wishes);
+      if (window.CloudDB && window.CloudDB.enabled) {
+        await window.CloudDB.addWish(state.skyId, wish);
+      }
+      document.getElementById('senderNameInput').value = '';
+      document.getElementById('wishMessageInput').value = '';
+      closeSendWishModal(); renderUI(); AudioEngine.playClick();
+      showToast(`Wish sent to ${state.ownerName}'s sky!`);
+    });
+
+    function openCreateSkyModal(allowCancel = true) {
+      document.getElementById('cancelCreateSkyBtn').classList.toggle('hidden', !allowCancel);
+      const m = document.getElementById('createSkyModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeCreateSkyModal() {
+      const m = document.getElementById('createSkyModal'); m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    document.getElementById('cancelCreateSkyBtn').addEventListener('click', closeCreateSkyModal);
+
+    document.querySelectorAll('.create-theme-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        AudioEngine.playClick(); selectedCreateTheme = btn.dataset.createTheme;
+        document.querySelectorAll('.create-theme-btn').forEach(b => {
+          const a = b.dataset.createTheme === selectedCreateTheme;
+          b.classList.toggle('border-2', a); b.classList.toggle('border-[#1f3329]', a);
+          b.classList.toggle('border', !a); b.classList.toggle('border-black/15', !a);
+        });
+      });
+    });
+    document.querySelectorAll('.sky-theme-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        AudioEngine.playClick(); applySkyTheme(btn.dataset.skyTheme);
+        if (state.skyId) {
+          localStorage.setItem(`atmidnight_theme_${state.skyId}`, btn.dataset.skyTheme);
+          if (state.isOwner && window.CloudDB && window.CloudDB.enabled) {
+            window.CloudDB.saveSkyMeta(state.skyId, state.ownerName, btn.dataset.skyTheme);
+          }
+        }
+      });
+    });
+
+    document.getElementById('createSkyForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('ownerNameInput').value.trim(); if (!name) return;
+      AudioEngine.playClick();
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'sky';
+      const id = `${slug}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const ownerToken = 'tok_' + Math.random().toString(36).slice(2, 12);
+      state.skyId = id; state.ownerName = name; state.isOwner = true; state.wishes = [];
+      applySkyTheme(selectedCreateTheme);
+      localStorage.setItem('atmidnight_last_sky', id);
+      localStorage.setItem('atmidnight_last_owner', name);
+      localStorage.setItem(`atmidnight_owner_token_${id}`, ownerToken);
+      localStorage.setItem(`atmidnight_theme_${id}`, selectedCreateTheme);
+      saveSkyWishes(id, []);
+      if (window.CloudDB && window.CloudDB.enabled) {
+        window.CloudDB.saveSkyMeta(id, name, selectedCreateTheme);
+      }
+      try {
+        if (window.location.protocol !== 'blob:') {
+          window.history.replaceState({}, '', `${window.location.pathname}?sky=${encodeURIComponent(id)}`);
+        }
+      } catch {}
+      closeCreateSkyModal(); renderUI(); startLivePolling(id);
+      showToast(`Welcome, ${name}! Your ${selectedCreateTheme} sky starts with 0 wishes.`);
+    });
+
+    function buildVisitorShareUrl() {
+      return `${window.location.origin}${window.location.pathname}?sky=${encodeURIComponent(state.skyId)}`;
+    }
+    function openShareModal() {
+      AudioEngine.playClick();
+      document.getElementById('shareLinkInput').value = buildVisitorShareUrl();
+      const m = document.getElementById('shareModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    document.getElementById('closeShareModalBtn').addEventListener('click', () => {
+      document.getElementById('shareModal').classList.add('hidden'); document.getElementById('shareModal').classList.remove('flex');
+    });
+    document.getElementById('copyShareUrlBtn').addEventListener('click', () => {
+      const inp = document.getElementById('shareLinkInput'); inp.select();
+      try { document.execCommand('copy'); showToast('Shareable link copied!'); } catch { showToast('Select and copy the link above.'); }
+      AudioEngine.playClick();
+    });
+
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      AudioEngine.enabled = !AudioEngine.enabled;
+      document.getElementById('soundOnIcon').classList.toggle('hidden', !AudioEngine.enabled);
+      document.getElementById('soundOffIcon').classList.toggle('hidden', AudioEngine.enabled);
+      if (AudioEngine.enabled) AudioEngine.playClick();
+    });
+    document.getElementById('showAllSkyBtn').addEventListener('click', () => {
+      AudioEngine.playClick(); state.showAllInSky = !state.showAllInSky;
+      document.getElementById('showAllSkyBtn').textContent = state.showAllInSky ? 'Hide from Sky' : 'Show All in Sky';
+      renderAmbientSky();
+    });
+
+    (function init() {
+      const p = new URLSearchParams(window.location.search);
+      const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local Time';
+      const tzSelect = document.getElementById('timezoneSelect');
+      const savedTz = localStorage.getItem('atmidnight_tz') || 'local';
+      state.timezone = savedTz;
+      if (tzSelect) {
+        tzSelect.value = savedTz;
+        tzSelect.addEventListener('change', () => {
+          state.timezone = tzSelect.value;
+          localStorage.setItem('atmidnight_tz', state.timezone);
+          document.getElementById('timezoneLabel').textContent = state.timezone === 'local'
+            ? `Local time: ${localTz}`
+            : `Target midnight: ${state.timezone} (Local: ${localTz})`;
+          updateCountdown();
+          renderUI();
+        });
+      }
+      document.getElementById('timezoneLabel').textContent = state.timezone === 'local'
+        ? `Local time: ${localTz}`
+        : `Target midnight: ${state.timezone} (Local: ${localTz})`;
+      const urlSky = p.get('sky'), urlName = p.get('name'), urlMode = p.get('mode'), urlTheme = p.get('theme');
+      if (urlSky) {
+        const hasOwnerToken = !!localStorage.getItem(`atmidnight_owner_token_${urlSky}`);
+        state.skyId = urlSky;
+        state.ownerName = urlName ? decodeURIComponent(urlName) : 'Friend';
+        state.isOwner = urlMode === 'visitor' ? false : hasOwnerToken;
+        state.wishes = loadSkyWishes(urlSky);
+        applySkyTheme(urlTheme || localStorage.getItem(`atmidnight_theme_${urlSky}`) || 'midnight');
+        renderUI();
+        syncWishesFromCloud(urlSky);
+        startLivePolling(urlSky);
+      } else {
+        const lastSky = localStorage.getItem('atmidnight_last_sky'), lastOwner = localStorage.getItem('atmidnight_last_owner');
+        if (lastSky && lastOwner) {
+          state.skyId = lastSky; state.ownerName = lastOwner; state.isOwner = true; state.wishes = loadSkyWishes(lastSky);
+          applySkyTheme(localStorage.getItem(`atmidnight_theme_${lastSky}`) || 'midnight');
+          renderUI();
+          syncWishesFromCloud(lastSky);
+          startLivePolling(lastSky);
+        } else {
+          applySkyTheme('midnight'); openCreateSkyModal(false);
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
